@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>千问多轮对话助手 - 增强版</title>
+    <style>
+        :root {
+            --primary-color: #007aff; /* 苹果蓝，更具现代感 */
+            --primary-hover: #0062cc;
+            --bg-gradient: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            --chat-bg: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --user-msg-bg: #007aff;
+            --user-msg-text: #ffffff;
+            --bot-msg-bg: #f1f3f6;
+            --bot-msg-border: #e2e8f0;
+            --border-radius-lg: 16px;
+            --border-radius-md: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* 核心容器美化：增加边框和立体阴影 */
+        .container {
+            width: 100%;
+            max-width: 850px;
+            height: 85vh;
+            background-color: var(--chat-bg);
+            border-radius: var(--border-radius-lg);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12),
+                        0 4px 12px rgba(0, 0, 0, 0.08); /* 双层阴影增加立体感 */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 顶部配置区 */
+        .header {
+            padding: 16px 24px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-bottom: 1px solid #edf2f7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+            z-index: 10;
+        }
+
+        .header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a202c;
+            letter-spacing: 0.5px;
+        }
+
+        .api-config input {
+            padding: 8px 16px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 20px;
+            width: 260px;
+            font-size: 13px;
+            outline: none;
+            background-color: #f8fafc;
+            transition: all 0.3s ease;
+        }
+
+        .api-config input:focus {
+            border-color: var(--primary-color);
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15); /* 聚焦光晕 */
+        }
+
+        /* 聊天记录展示区 */
+        .chat-window {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background-color: #fafbfc;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px); /* 隐约的波点背景 */
+            background-size: 20px 20px;
+        }
+
+        /* 自定义滚动条美化 */
+        .chat-window::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-window::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-window::-webkit-scrollbar-thumb {
+            background: #cbd5e0;
+            border-radius: 10px;
+        }
+        .chat-window::-webkit-scrollbar-thumb:hover {
+            background: #a0aec0;
+        }
+
+        /* 消息气泡基础样式 */
+        .message {
+            max-width: 75%;
+            padding: 14px 18px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            font-size: 15px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04); /* 气泡微阴影 */
+            position: relative;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 用户消息：非对称圆角 */
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--user-msg-bg);
+            color: var(--user-msg-text);
+            border-radius: 18px 18px 4px 18px;
+        }
+
+        /* 助手消息：非对称圆角 + 边框 */
+        .message.assistant {
+            align-self: flex-start;
+            background-color: var(--bot-msg-bg);
+            color: #2d3748;
+            border: 1px solid var(--bot-msg-border);
+            border-radius: 18px 18px 18px 4px;
+        }
+
+        .message.system-error {
+            align-self: center;
+            background-color: #fff5f5;
+            color: #e53e3e;
+            border: 1px solid #feb2b2;
+            border-radius: 8px;
+            font-size: 13px;
+            padding: 10px 16px;
+        }
+
+        /* 底部输入区 */
+        .input-area {
+            padding: 16px 24px;
+            background-color: #fff;
+            border-top: 1px solid #edf2f7;
+            display: flex;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .input-area textarea {
+            flex: 1;
+            padding: 14px 16px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: var(--border-radius-md);
+            resize: none;
+            height: 54px;
+            font-size: 15px;
+            outline: none;
+            background-color: #f8fafc;
+            transition: all 0.3s ease;
+        }
+
+        .input-area textarea:focus {
+            border-color: var(--primary-color);
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1); /* 聚焦光晕 */
+        }
+
+        .send-btn {
+            padding: 0 28px;
+            background-color: var(--primary-color);
+            color: #fff;
+            border: none;
+            border-radius: var(--border-radius-md);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        }
+
+        .send-btn:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 122, 255, 0.4);
+        }
+
+        .send-btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0, 122, 255, 0.3);
+        }
+
+        .send-btn:disabled {
+            background-color: #cbd5e0;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 加载动画 */
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 6px 4px;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background-color: #a0aec0;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>千问大模型助手</h2>
+        <div class="api-config">
+            <input type="password" id="apiKeyInput" placeholder="请输入千问 API_KEY (sk-...)">
+        </div>
+    </div>
+
+    <div class="chat-window" id="chatWindow">
+        <div class="message assistant">你好！我是你的智能助手，界面已全面升级。请输入 API KEY 后开始与我对话。</div>
+    </div>
+
+    <div class="input-area">
+        <textarea id="userInput" placeholder="输入你的消息，按 Enter 发送 (Shift+Enter 换行)..."></textarea>
+        <button class="send-btn" id="sendBtn">发送</button>
+    </div>
+</div>
+
+<script>
+    // DashScope API 配置
+    const API_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+    const MODEL_NAME = 'qwen-plus';
+
+    let messageHistory = [
+        { role: 'system', content: '你是一个乐于助人、专业且简洁的人工智能助手。' }
+    ];
+
+    const chatWindow = document.getElementById('chatWindow');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+
+    function appendMessage(role, content) {
+        const msgDiv = document.createElement('div');
+        msgDiv.classList.add('message', role);
+        msgDiv.innerText = content;
+        chatWindow.appendChild(msgDiv);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+        return msgDiv;
+    }
+
+    function showLoading() {
+        const loadingDiv = document.createElement('div');
+        loadingDiv.classList.add('message', 'assistant');
+        loadingDiv.id = 'loadingIndicator';
+        loadingDiv.innerHTML = `
+            <div class="typing-indicator">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+        `;
+        chatWindow.appendChild(loadingDiv);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    function removeLoading() {
+        const loadingDiv = document.getElementById('loadingIndicator');
+        if (loadingDiv) {
+            loadingDiv.remove();
+        }
+    }
+
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        const apiKey = apiKeyInput.value.trim();
+
+        if (!text) return;
+
+        if (!apiKey) {
+            appendMessage('system-error', '系统提示：请先在右上角输入千问 API_KEY。');
+            return;
+        }
+
+        appendMessage('user', text);
+        userInput.value = '';
+        sendBtn.disabled = true;
+
+        messageHistory.push({ role: 'user', content: text });
+        showLoading();
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify({
+                    model: MODEL_NAME,
+                    messages: messageHistory
+                })
+            });
+
+            removeLoading();
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error?.message || `HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            const assistantMessage = data.choices[0].message.content;
+
+            appendMessage('assistant', assistantMessage);
+            messageHistory.push({ role: 'assistant', content: assistantMessage });
+
+        } catch (error) {
+            removeLoading();
+            appendMessage('system-error', `请求失败：${error.message}`);
+            messageHistory.pop();
+        } finally {
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    userInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+        }
+    });
+</script>
+
+</body>
+</html>
